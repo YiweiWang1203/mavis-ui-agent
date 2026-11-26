@@ -64,6 +64,9 @@ textarea::placeholder { color: #7b8990; }
 .progress article { width: 100%; min-width: 0; }
 .progress h2 { font-size: 19px; line-height: 1.45; margin-bottom: 8px; }
 .detail { font-size: 12px; line-height: 1.8; color: #526872; overflow-wrap: anywhere; }
+#receipt { margin: 10px 0; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+#receipt summary { cursor: pointer; font-weight: 600; }
+#receipt ul { padding-inline-start: 1.5em; }
 .meter { height: 5px; border-radius: 6px; background: #ccdce3; margin: 20px 0; overflow: hidden; }
 .meter i { display: block; height: 100%; background: #3f7d92; transition: width .3s; }
 .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 10px; font-size: 12px; color: #657b85; }
@@ -93,7 +96,7 @@ textarea::placeholder { color: #7b8990; }
 <section class="composer"><div class="sectionHead"><h2><label for="prompt"><span data-en="Design prompt">页面生成提示词</span></label></h2><span class="countside"><button class="link" id="clear"><span data-en="Start from scratch">清空重写</span></button><span class="counter" id="count"></span></span></div>
 <div class="entry"><div class="editor"><textarea id="prompt" maxlength="1200" placeholder="描述希望生成的页面，例如：保留草图里的左右分栏，点选工具时显示提示。">请根据草图生成可以交互的页面，保留区域布局、控件和文字，并结合素材中提供的讲解。</textarea><div class="media" id="media"></div></div><div class="sources"><button class="source" id="upload"><span class="sym" aria-hidden="true">&#xE898;</span><span data-en="Upload video">上传视频</span></button><button class="source" id="image"><span class="sym" aria-hidden="true">&#xEB9F;</span><span data-en="Upload image">上传图片</span></button><button class="source" id="camera"><span class="sym" aria-hidden="true">&#xE714;</span><span data-en="Record sketch">现场录像</span></button></div></div>
 <div class="actions"><span class="file"><span class="sym" aria-hidden="true">&#xE723;</span><span id="filename">待添加素材</span></span><button class="primary" id="generate" disabled><span data-en="Generate page">生成页面</span> <span aria-hidden="true">→</span></button></div></section>
-<section class="progress" id="progress" aria-live="polite"><span class="light sym" aria-hidden="true" id="indicator">&#xE823;</span><article><h2 id="stage">生成进度</h2><div class="detail" id="detail">添加草图或视频后，即可开始生成。</div><div id="transfer" hidden><progress id="transferBar" style="width:100%;accent-color:#368369"></progress><div class="detail" id="transferText"></div></div><div class="meter" role="progressbar" aria-label="生成阶段" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"><i></i></div><div class="steps"><span><span data-en="Upload">上传</span></span><span><span data-en="Read source">读取素材</span></span><span><span data-en="Identify controls">识别控件</span></span><span><span data-en="Generate page">生成页面</span></span><span><span data-en="Validate">验收</span></span><span><span data-en="Save">保存</span></span></div></article><button class="history" id="view" hidden><span data-en="Open prototype">打开生成页</span></button></section><div class="folders"><button class="link" id="inputs"><span class="sym" aria-hidden="true">&#xE8B7;</span><span data-en="Open inputs">打开输入文件夹</span></button><button class="link" id="outputs"><span class="sym" aria-hidden="true">&#xE8B7;</span><span data-en="Open outputs">打开输出文件夹</span></button></div></main>
+<section class="progress" id="progress" aria-live="polite"><span class="light sym" aria-hidden="true" id="indicator">&#xE823;</span><article><h2 id="stage">生成进度</h2><div class="detail" id="detail">添加草图或视频后，即可开始生成。</div><details id="receipt" hidden open><summary id="receiptTitle"></summary><ul id="receiptLines"></ul></details><div id="transfer" hidden><progress id="transferBar" style="width:100%;accent-color:#368369"></progress><div class="detail" id="transferText"></div></div><div class="meter" role="progressbar" aria-label="生成阶段" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"><i></i></div><div class="steps"><span><span data-en="Upload">上传</span></span><span><span data-en="Read source">读取素材</span></span><span><span data-en="Identify controls">识别控件</span></span><span><span data-en="Generate page">生成页面</span></span><span><span data-en="Validate">验收</span></span><span><span data-en="Save">保存</span></span></div></article><button class="history" id="view" hidden><span data-en="Open prototype">打开生成页</span></button></section><div class="folders"><button class="link" id="inputs"><span class="sym" aria-hidden="true">&#xE8B7;</span><span data-en="Open inputs">打开输入文件夹</span></button><button class="link" id="outputs"><span class="sym" aria-hidden="true">&#xE8B7;</span><span data-en="Open outputs">打开输出文件夹</span></button></div></main>
 <script>
 const by=id=>document.getElementById(id), field=by('prompt');
 let language='zh-CN',promptEdited=false;
@@ -145,7 +148,20 @@ chrome.webview.addEventListener('message',({data:s})=>{
  const meter=document.querySelector('.meter');meter.setAttribute('aria-valuenow',String(s.step));meter.setAttribute('aria-valuetext',s.title);
  meter.firstElementChild.style.width=(s.step/6*100)+'%';
  document.querySelectorAll('.steps > span').forEach((el,i)=>el.classList.toggle('active',i+1===s.step));
- by('stage').textContent=s.title;by('detail').textContent=s.detail;
+ by('stage').textContent=s.title;
+ const detail=s.detail || '';
+ const lines=detail.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ const receipt=by('receipt');
+ const showReceipt=s.canView && (s.mode==='ready'||s.mode==='error') && lines.length>1;
+ by('detail').textContent=showReceipt ? lines[0] : detail;
+ by('receiptTitle').textContent=language==='en'?'Validation details':'验收明细';
+ const list=by('receiptLines');
+ list.replaceChildren();
+ if(showReceipt)for(const line of lines.slice(1)){
+  const li=document.createElement('li');li.textContent=line;list.append(li);
+ }
+ if(receipt.hidden && showReceipt)receipt.open=true;
+ receipt.hidden=!showReceipt;
  by('progress').dataset.mode=s.mode;by('indicator').textContent=String.fromCodePoint(({working:0xE895,ready:0xE73E,error:0xE783})[s.mode]||0xE823);
 });
 chrome.webview.postMessage(JSON.stringify({action:'ready'}));
